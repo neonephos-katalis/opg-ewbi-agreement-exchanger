@@ -1,0 +1,53 @@
+apiVersion: policy.opg.ewbi.katalis.com/v1alpha1
+kind: PartnerDiscovery
+metadata:
+  labels:
+    app.kubernetes.io/name: opg-ewbi-agreement-exchanger
+    app.kubernetes.io/managed-by: kustomize
+  namespace: guest
+  name: partnerdiscovery-sample
+spec:
+  federationData:
+    relationType: GUEST
+    technologyType: K8S
+    policyId: "<POLICY-ID>"
+    initialDate: "<INITIAL-DATE>"
+    origOPFederationId: example-federation
+    origOPCountryCode: IT
+    k8sOptions:
+      namespace: host
+      secretName: kubeconfig-secret 
+      contextName: host
+status:
+  state: AVAILABLE
+  latestVersionId: policy-v1
+  regions:
+    - name: Norther Italy
+      regionId: IT001
+      country: Italy
+      features:
+        hcpEnabled: true
+        gpuAcceleration: true
+    - name: Center Italy
+      regionId: IT002
+      country: Italy
+      features:
+        energyConsumption: 65
+        slaTier: gold
+    - name: South Italy
+      regionId: IT003
+      country: Italy
+      features:
+        renewableEnergy: true
+        dataCenterTier: tier-3
+  rules:
+    - id: RULE001
+      description: Data must remain in Italy.
+      target: HOST
+      onViolation: ABORT
+      expression: input.region.country == "Italy"
+    - id: RULE002
+      description: HCP must be enabled in the region.
+      target: GUEST
+      onViolation: WARN
+      expression: input.region.features.hcpEnabled == true

@@ -1,0 +1,317 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: partnerdiscoveries.policy.opg.ewbi.katalis.com
+spec:
+  group: policy.opg.ewbi.katalis.com
+  names:
+    kind: PartnerDiscovery
+    listKind: PartnerDiscoveryList
+    plural: partnerdiscoveries
+    shortNames:
+    - discovery
+    singular: partnerdiscovery
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.latestVersionId
+      name: VERSION POLICY ID
+      type: string
+    - jsonPath: .status.state
+      name: STATUS
+      type: string
+    - jsonPath: .status.bypassNegotiation
+      name: BYPASS
+      type: string
+    - jsonPath: .status.preAgreementContextId
+      name: PRE-AGREEMENT CONTEXT ID
+      type: string
+    - jsonPath: .status.agreementContextId
+      name: AGREEMENT CONTEXT ID
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: PartnerDiscovery is the Schema for the partnerdiscoveries API
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of PartnerDiscovery
+            properties:
+              federationData:
+                properties:
+                  initialDate:
+                    description: InitialDate is the date and time the pre-agreement
+                      context was initiated.
+                    format: date-time
+                    type: string
+                  k8sOptions:
+                    description: K8sOptions contains the Kubernetes connection details
+                      used to reach the host cluster.
+                    properties:
+                      contextName:
+                        type: string
+                      namespace:
+                        type: string
+                      secretName:
+                        type: string
+                    required:
+                    - namespace
+                    type: object
+                  origOPCountryCode:
+                    description: ISO 3166-1 Alpha-2 code for the country of the partner
+                      operator.
+                    pattern: ^[A-Z]{2}$
+                    type: string
+                  origOPFederationId:
+                    description: Globally unique identifier allocated to an operator
+                      platform.
+                    pattern: ^[A-Za-z0-9][A-Za-z0-9-]*$
+                    type: string
+                  policyId:
+                    description: PolicyId optionally selects the policy-specific agreement
+                      context flow.
+                    pattern: ^[A-Za-z0-9]*$
+                    type: string
+                  relationType:
+                    description: Relation type of the operator in the federation.
+                    enum:
+                    - HOST
+                    - GUEST
+                    type: string
+                  restOptions:
+                    description: RestOptions contains the REST connection details
+                      used to reach the federation partner.
+                    properties:
+                      partnerStatusLink:
+                        pattern: ^https?://[^\s/$.?#].[^\s]*$
+                        type: string
+                      tokenUrl:
+                        pattern: ^https?://[^\s/$.?#].[^\s]*$
+                        type: string
+                    required:
+                    - partnerStatusLink
+                    type: object
+                  technologyType:
+                    description: Technology used to communicate with the federation
+                      partner.
+                    enum:
+                    - K8S
+                    - REST
+                    type: string
+                required:
+                - initialDate
+                - relationType
+                - technologyType
+                type: object
+                x-kubernetes-validations:
+                - message: If technologyType is 'REST', restOptions must be specified
+                    and k8sOptions must be omitted
+                  rule: 'self.technologyType == ''REST'' ? has(self.restOptions) &&
+                    !has(self.k8sOptions) : true'
+                - message: If technologyType is 'K8S', k8sOptions must be specified
+                    and restOptions must be omitted
+                  rule: 'self.technologyType == ''K8S'' ? has(self.k8sOptions) &&
+                    !has(self.restOptions) : true'
+                - message: tokenUrl is required for GUEST using REST
+                  rule: '(self.relationType == ''GUEST'' && has(self.restOptions))
+                    ? has(self.restOptions.tokenUrl) : true'
+                - message: k8sOptions.namespace is required when technologyType is
+                    K8S
+                  rule: 'self.technologyType == ''K8S'' ? has(self.k8sOptions) &&
+                    size(self.k8sOptions.namespace) > 0 : true'
+                - message: k8sOptions.secretName and k8sOptions.contextName are required
+                    for GUEST using K8S
+                  rule: 'self.relationType == ''GUEST'' && self.technologyType ==
+                    ''K8S'' ? has(self.k8sOptions.secretName) && size(self.k8sOptions.secretName)
+                    > 0 && has(self.k8sOptions.contextName) && size(self.k8sOptions.contextName)
+                    > 0 : true'
+            required:
+            - federationData
+            type: object
+          status:
+            description: status defines the observed state of PartnerDiscovery
+            properties:
+              agreementContextId:
+                description: AgreementContextId identifies the agreement context derived
+                  from the pre-agreement context.
+                minLength: 1
+                type: string
+              bypassNegotiation:
+                description: BypassNegotiation is set by the host and absent until
+                  its status is available.
+                enum:
+                - PENDING
+                - ACCEPTED
+                - DENIED
+                type: string
+              contextExpiryDate:
+                description: ContextExpiryDate is the current expiry date of the context.
+                format: date-time
+                type: string
+              contextRenewalDate:
+                description: ContextRenewalDate is the one-time automatic renewal
+                  date.
+                format: date-time
+                type: string
+              latestVersionId:
+                description: LatestVersionId is the host-provided identifier of the
+                  latest available version.
+                minLength: 1
+                type: string
+              preAgreementContextId:
+                description: PreAgreementContextId identifies the pre-agreement context
+                  provided by the host.
+                minLength: 1
+                type: string
+              regions:
+                items:
+                  description: Region describes a region.
+                  properties:
+                    country:
+                      description: Country is the country where the region is located.
+                      type: string
+                    features:
+                      description: Features contains region-specific properties.
+                      properties:
+                        carbonIntensity:
+                          description: |-
+                            CarbonIntensity is the carbon intensity value for the region.
+                            Example: 42.
+                          format: int64
+                          type: integer
+                        dataCenterTier:
+                          description: |-
+                            DataCenterTier is the data center tier available in the region.
+                            Example: "tier-3".
+                          type: string
+                        energyConsumption:
+                          description: |-
+                            EnergyConsumption is the region's energy consumption value.
+                            Example: 75.
+                          format: int64
+                          type: integer
+                        gpuAcceleration:
+                          description: |-
+                            GPUAcceleration indicates whether GPU acceleration is available.
+                            Example: true.
+                          type: boolean
+                        hcpEnabled:
+                          description: |-
+                            HCPEnabled indicates whether HCP is enabled in the region.
+                            Example: true.
+                          type: boolean
+                        networkBandwidth:
+                          description: |-
+                            NetworkBandwidth is the available network bandwidth value.
+                            Example: 1000.
+                          format: int64
+                          type: integer
+                        renewableEnergy:
+                          description: |-
+                            RenewableEnergy indicates whether renewable energy is used.
+                            Example: true.
+                          type: boolean
+                        slaTier:
+                          description: |-
+                            SLATier is the service-level agreement tier available in the region.
+                            Example: "gold".
+                          type: string
+                        storageCapacity:
+                          description: |-
+                            StorageCapacity is the available storage capacity value.
+                            Example: 500.
+                          format: int64
+                          type: integer
+                      type: object
+                    name:
+                      description: Name is the display name of the region.
+                      type: string
+                    regionId:
+                      description: RegionId is the unique identifier of the region.
+                      pattern: ^[A-Za-z0-9]+$
+                      type: string
+                  required:
+                  - country
+                  - features
+                  - name
+                  - regionId
+                  type: object
+                type: array
+              rules:
+                items:
+                  description: PolicyRule describes a policy rule whose condition
+                    is expressed in CEL.
+                  properties:
+                    description:
+                      description: Description explains the policy rule.
+                      type: string
+                    expression:
+                      description: Expression is the CEL boolean expression that describes
+                        this rule's condition.
+                      minLength: 1
+                      type: string
+                    id:
+                      description: ID is the policy rule identifier.
+                      pattern: ^[A-Za-z0-9]+$
+                      type: string
+                    onViolation:
+                      default: SUSPEND
+                      description: |-
+                        OnViolation specifies the action to take when a policy violation occurs:
+                        ABORT (terminate the operation), WARN (log a warning), SUSPEND (pause the operation), QUOTA (limit on a quota).
+                      enum:
+                      - ABORT
+                      - WARN
+                      - SUSPEND
+                      - QUOTA
+                      type: string
+                    target:
+                      description: Target identifies the federation party responsible
+                        for satisfying the rule's conditions.
+                      enum:
+                      - HOST
+                      - GUEST
+                      type: string
+                  required:
+                  - expression
+                  - id
+                  - target
+                  type: object
+                type: array
+              state:
+                description: State of the resource discovery.
+                enum:
+                - FAILED
+                - PENDING
+                - AVAILABLE
+                - LOCKED
+                - NOT_AVAILABLE
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
